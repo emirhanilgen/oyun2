@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puzzle Oyunu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .game-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+        }
+        
+        .puzzle-board {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            position: relative;
+            display: inline-block;
+            border: 3px solid #e9ecef;
+        }
+        
+        .puzzle-grid {
+            display: grid;
+            gap: 2px;
+            background: #dee2e6;
+            border-radius: 10px;
+            padding: 10px;
+        }
+        
+        .puzzle-piece {
+            background: white;
+            border-radius: 8px;
+            cursor: grab;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+            border: 2px solid transparent;
+        }
+        
+        .puzzle-piece:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border-color: #667eea;
+            z-index: 10;
+        }
+        
+        .puzzle-piece.dragging {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+            cursor: grabbing;
+        }
+        
+        .puzzle-piece.correct {
+            border-color: #28a745;
+            animation: correctPlacement 0.5s ease-out;
+        }
+        
+        .puzzle-piece.drop-zone {
+            border-color: #ffc107;
+            background: rgba(255, 193, 7, 0.1);
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes correctPlacement {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 rgba(40, 167, 69, 0.7);
+            }
+            50% {
+                transform: scale(1.1);
+                box-shadow: 0 0 20px rgba(40, 167, 69, 0.7);
+            }
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 rgba(40, 167, 69, 0);
+            }
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.02);
+                opacity: 0.8;
+            }
+        }
+        
+        .pieces-container {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 3px dashed #dee2e6;
+            min-height: 200px;
+        }
+        
+        .pieces-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 10px;
+            justify-items: center;
+        }
+        
+        .level-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+        
+        .level-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .level-btn.active {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            transform: scale(1.05);
+        }
+        
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e9ecef;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .completion-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .completion-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .completion-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.3s ease;
+        }
+        
+        .completion-overlay.show .completion-content {
+            transform: scale(1);
+        }
+        
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffc107;
+            animation: confetti-fall 3s linear infinite;
+        }
+        
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+        
+        .timer {
+            font-family: 'Courier New', monospace;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        @media (max-width: 768px) {
+            .game-container {
+                padding: 15px;
+            }
+            
+            .puzzle-board {
+                padding: 10px;
+            }
+            
+            .pieces-grid {
+                grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- Header -->
+        <div class="text-center mb-6">
+            <h1 class="text-4xl font-black text-gray-800 mb-2">🧩 Puzzle Oyunu</h1>
+            <p class="text-gray-600">Parçaları doğru yerlerine yerleştirerek resmi tamamlayın!</p>
+        </div>
+        
+        <!-- Image Selection -->
+        <div class="text-center mb-4">
+            <h3 class="text-lg font-bold text-gray-700 mb-3">🖼️ Resim Seçin:</h3>
+            <div id="image-selector" class="flex flex-wrap justify-center gap-2 mb-4">
+                <button class="level-btn active" data-image="0">🏔️ Doğa</button>
+                <button class="level-btn" data-image="1">🏙️ Şehir</button>
+                <button class="level-btn" data-image="2">🏖️ Okyanus</button>
+                <button class="level-btn" data-image="3">🌲 Orman</button>
+            </div>
+        </div>
+        
+        <!-- Level Selection -->
+        <div class="text-center mb-6">
+            <h3 class="text-lg font-bold text-gray-700 mb-3">Zorluk Seviyesi Seçin:</h3>
+            <button class="level-btn active" data-level="3">🟢 Kolay (3x3)</button>
+            <button class="level-btn" data-level="4">🟡 Orta (4x4)</button>
+            <button class="level-btn" data-level="5">🟠 Zor (5x5)</button>
+            <button class="level-btn" data-level="6">🔴 Çok Zor (6x6)</button>
+        </div>
+        
+        <!-- Stats -->
+        <div class="stats-container">
+            <div class="stat-card">
+                <div class="stat-value" id="timer">00:00</div>
+                <div class="text-sm text-gray-600">Süre</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="progress">0%</div>
+                <div class="text-sm text-gray-600">İlerleme</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="moves">0</div>
+                <div class="text-sm text-gray-600">Hamle</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="score">0</div>
+                <div class="text-sm text-gray-600">Puan</div>
+            </div>
+        </div>
+        
+        <!-- Game Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Puzzle Board -->
+            <div class="text-center">
+                <h3 class="text-lg font-bold text-gray-700 mb-3">🎯 Puzzle Tahtası</h3>
+                <div class="puzzle-board">
+                    <div id="puzzle-grid" class="puzzle-grid"></div>
+                </div>
+                <button id="shuffle-btn" class="level-btn mt-4">🔄 Karıştır</button>
+            </div>
+            
+            <!-- Pieces Container -->
+            <div class="text-center">
+                <h3 class="text-lg font-bold text-gray-700 mb-3">🧩 Puzzle Parçaları</h3>
+                <div class="pieces-container">
+                    <div id="pieces-grid" class="pieces-grid"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Instructions -->
+        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mt-6 rounded-r-lg">
+            <h3 class="font-bold text-blue-800 mb-2">🎮 Nasıl Oynanır?</h3>
+            <ul class="text-sm text-blue-700 space-y-1">
+                <li>• Sağdaki parçaları soldaki boş alanlara sürükleyin</li>
+                <li>• Doğru yere yaklaştığınızda parça otomatik olarak yerleşir</li>
+                <li>• Tüm parçaları doğru yerleştirerek resmi tamamlayın</li>
+                <li>• Daha hızlı tamamladıkça daha yüksek puan alırsınız</li>
+            </ul>
+        </div>
+    </div>
+    
+    <!-- Completion Overlay -->
+    <div id="completion-overlay" class="completion-overlay">
+        <div class="completion-content">
+            <h2 class="text-3xl font-bold text-green-600 mb-4">🎉 Tebrikler!</h2>
+            <p class="text-lg text-gray-700 mb-4">Puzzle'ı başarıyla tamamladınız!</p>
+            <div id="final-stats" class="mb-6"></div>
+            <button id="next-level" class="level-btn mr-3">➡️ Sonraki Seviye</button>
+            <button id="play-again" class="level-btn">🔄 Tekrar Oyna</button>
+        </div>
+    </div>
+
+    <script>
+        class PuzzleGame {
+            constructor() {
+                this.currentLevel = 3;
+                this.gridSize = 3;
+                this.pieces = [];
+                this.correctPieces = 0;
+                this.totalPieces = 0;
+                this.moves = 0;
+                this.startTime = null;
+                this.timerInterval = null;
+                this.gameCompleted = false;
+                
+                this.initializeGame();
+                this.setupEventListeners();
+            }
+            
+            initializeGame() {
+                this.gridSize = this.currentLevel;
+                this.totalPieces = this.gridSize * this.gridSize;
+                this.correctPieces = 0;
+                this.moves = 0;
+                this.gameCompleted = false;
+                this.startTime = Date.now();
+                
+                this.createPuzzleImage();
+                this.createPuzzleBoard();
+                this.createPuzzlePieces();
+                this.shufflePieces();
+                this.updateStats();
+                this.startTimer();
+            }
+            
+            createPuzzleImage() {
+                // Array of realistic images to choose from
+                this.imageOptions = [
+                    {
+                        name: "Doğa Manzarası",
+                        image: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <radialGradient id="sunGrad" cx="0.3" cy="0.3">
+                                    <stop offset="0%" style="stop-color:#FFE55C"/>
+                                    <stop offset="70%" style="stop-color:#FF6B35"/>
+                                    <stop offset="100%" style="stop-color:#F7931E"/>
+                                </radialGradient>
+                                <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#FF6B35"/>
+                                    <stop offset="30%" style="stop-color:#F7931E"/>
+                                    <stop offset="70%" style="stop-color:#FFCC02"/>
+                                    <stop offset="100%" style="stop-color:#87CEEB"/>
+                                </linearGradient>
+                                <linearGradient id="mountainGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#2C3E50"/>
+                                    <stop offset="50%" style="stop-color:#34495E"/>
+                                    <stop offset="100%" style="stop-color:#5D6D7E"/>
+                                </linearGradient>
+                                <linearGradient id="mountainGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#34495E"/>
+                                    <stop offset="50%" style="stop-color:#5D6D7E"/>
+                                    <stop offset="100%" style="stop-color:#85929E"/>
+                                </linearGradient>
+                                <linearGradient id="waterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#3498DB"/>
+                                    <stop offset="50%" style="stop-color:#2980B9"/>
+                                    <stop offset="100%" style="stop-color:#1B4F72"/>
+                                </linearGradient>
+                                <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+                                    <feGaussianBlur in="SourceGraphic" stdDeviation="1"/>
+                                </filter>
+                            </defs>
+                            
+                            <!-- Sky with sunset -->
+                            <rect width="400" height="300" fill="url(#skyGrad)"/>
+                            
+                            <!-- Sun -->
+                            <circle cx="320" cy="70" r="35" fill="url(#sunGrad)" opacity="0.9"/>
+                            <circle cx="320" cy="70" r="45" fill="#FFE55C" opacity="0.3"/>
+                            
+                            <!-- Distant mountains -->
+                            <polygon points="0,180 80,120 160,140 240,100 320,130 400,110 400,300 0,300" fill="url(#mountainGrad2)" opacity="0.7"/>
+                            
+                            <!-- Main mountains -->
+                            <polygon points="0,220 60,140 120,160 180,120 240,150 300,110 360,140 400,130 400,300 0,300" fill="url(#mountainGrad1)"/>
+                            
+                            <!-- Snow caps -->
+                            <polygon points="170,130 180,120 190,130" fill="#F8F9FA"/>
+                            <polygon points="290,120 300,110 310,120" fill="#F8F9FA"/>
+                            
+                            <!-- Forest silhouette -->
+                            <polygon points="0,240 20,220 40,230 60,215 80,225 100,210 120,220 140,205 160,215 180,200 200,210 220,195 240,205 260,190 280,200 300,185 320,195 340,180 360,190 380,175 400,185 400,300 0,300" fill="#1B5E20"/>
+                            
+                            <!-- Lake -->
+                            <ellipse cx="200" cy="260" rx="150" ry="25" fill="url(#waterGrad)" opacity="0.8"/>
+                            
+                            <!-- Lake reflections -->
+                            <ellipse cx="200" cy="260" rx="140" ry="20" fill="#85C1E9" opacity="0.4"/>
+                            <ellipse cx="180" cy="265" rx="60" ry="8" fill="#AED6F1" opacity="0.6"/>
+                            <ellipse cx="220" cy="255" rx="40" ry="5" fill="#D6EAF8" opacity="0.8"/>
+                            
+                            <!-- Foreground grass -->
+                            <rect x="0" y="280" width="400" height="20" fill="#2E7D32"/>
+                            <rect x="0" y="285" width="400" height="15" fill="#388E3C"/>
+                            
+                            <!-- Grass details -->
+                            <path d="M50,285 Q52,280 54,285 M70,285 Q72,280 74,285 M90,285 Q92,280 94,285 M150,285 Q152,280 154,285 M200,285 Q202,280 204,285 M250,285 Q252,280 254,285 M300,285 Q302,280 304,285 M350,285 Q352,280 354,285" stroke="#4CAF50" stroke-width="1" fill="none"/>
+                            
+                            <!-- Birds -->
+                            <path d="M100,100 Q105,95 110,100 M105,98 Q110,93 115,98" stroke="#2C3E50" stroke-width="1" fill="none"/>
+                            <path d="M280,80 Q285,75 290,80 M285,78 Q290,73 295,78" stroke="#2C3E50" stroke-width="1" fill="none"/>
+                            
+                            <!-- Clouds -->
+                            <ellipse cx="80" cy="50" rx="20" ry="12" fill="white" opacity="0.6"/>
+                            <ellipse cx="95" cy="45" rx="25" ry="15" fill="white" opacity="0.6"/>
+                            <ellipse cx="110" cy="50" rx="18" ry="10" fill="white" opacity="0.6"/>
+                        </svg>`
+                    },
+                    {
+                        name: "Şehir Manzarası",
+                        image: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="citySkye" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#1e3c72"/>
+                                    <stop offset="50%" style="stop-color:#2a5298"/>
+                                    <stop offset="100%" style="stop-color:#ff6b6b"/>
+                                </linearGradient>
+                                <linearGradient id="building1" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#34495e"/>
+                                    <stop offset="100%" style="stop-color:#2c3e50"/>
+                                </linearGradient>
+                                <linearGradient id="building2" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#3498db"/>
+                                    <stop offset="100%" style="stop-color:#2980b9"/>
+                                </linearGradient>
+                                <linearGradient id="building3" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#e74c3c"/>
+                                    <stop offset="100%" style="stop-color:#c0392b"/>
+                                </linearGradient>
+                            </defs>
+                            
+                            <!-- Sky -->
+                            <rect width="400" height="300" fill="url(#citySkye)"/>
+                            
+                            <!-- Moon -->
+                            <circle cx="350" cy="60" r="25" fill="#f39c12" opacity="0.9"/>
+                            
+                            <!-- Stars -->
+                            <circle cx="50" cy="40" r="1" fill="white"/>
+                            <circle cx="120" cy="30" r="1" fill="white"/>
+                            <circle cx="200" cy="45" r="1" fill="white"/>
+                            <circle cx="280" cy="35" r="1" fill="white"/>
+                            
+                            <!-- Background buildings -->
+                            <rect x="0" y="180" width="60" height="120" fill="#5d6d7e"/>
+                            <rect x="70" y="160" width="50" height="140" fill="#85929e"/>
+                            <rect x="130" y="170" width="40" height="130" fill="#566573"/>
+                            
+                            <!-- Main buildings -->
+                            <rect x="20" y="120" width="80" height="180" fill="url(#building1)"/>
+                            <rect x="110" y="80" width="60" height="220" fill="url(#building2)"/>
+                            <rect x="180" y="100" width="70" height="200" fill="url(#building3)"/>
+                            <rect x="260" y="90" width="55" height="210" fill="url(#building1)"/>
+                            <rect x="325" y="110" width="75" height="190" fill="url(#building2)"/>
+                            
+                            <!-- Building details -->
+                            <!-- Building 1 windows -->
+                            <rect x="30" y="140" width="8" height="12" fill="#f1c40f"/>
+                            <rect x="45" y="140" width="8" height="12" fill="#f39c12"/>
+                            <rect x="60" y="140" width="8" height="12" fill="#f1c40f"/>
+                            <rect x="75" y="140" width="8" height="12" fill="#f39c12"/>
+                            
+                            <rect x="30" y="170" width="8" height="12" fill="#f39c12"/>
+                            <rect x="45" y="170" width="8" height="12" fill="#f1c40f"/>
+                            <rect x="60" y="170" width="8" height="12" fill="#f39c12"/>
+                            <rect x="75" y="170" width="8" height="12" fill="#f1c40f"/>
+                            
+                            <!-- Building 2 windows -->
+                            <rect x="120" y="100" width="6" height="10" fill="#f1c40f"/>
+                            <rect x="135" y="100" width="6" height="10" fill="#f39c12"/>
+                            <rect x="150" y="100" width="6" height="10" fill="#f1c40f"/>
+                            
+                            <rect x="120" y="130" width="6" height="10" fill="#f39c12"/>
+                            <rect x="135" y="130" width="6" height="10" fill="#f1c40f"/>
+                            <rect x="150" y="130" width="6" height="10" fill="#f39c12"/>
+                            
+                            <!-- Building 3 windows -->
+                            <rect x="190" y="120" width="10" height="15" fill="#f1c40f"/>
+                            <rect x="210" y="120" width="10" height="15" fill="#f39c12"/>
+                            <rect x="230" y="120" width="10" height="15" fill="#f1c40f"/>
+                            
+                            <rect x="190" y="160" width="10" height="15" fill="#f39c12"/>
+                            <rect x="210" y="160" width="10" height="15" fill="#f1c40f"/>
+                            <rect x="230" y="160" width="10" height="15" fill="#f39c12"/>
+                            
+                            <!-- Street -->
+                            <rect x="0" y="280" width="400" height="20" fill="#34495e"/>
+                            <rect x="0" y="285" width="400" height="2" fill="#f1c40f"/>
+                            
+                            <!-- Street lights -->
+                            <rect x="80" y="260" width="2" height="20" fill="#95a5a6"/>
+                            <circle cx="81" cy="258" r="3" fill="#f1c40f"/>
+                            
+                            <rect x="200" y="260" width="2" height="20" fill="#95a5a6"/>
+                            <circle cx="201" cy="258" r="3" fill="#f1c40f"/>
+                            
+                            <rect x="320" y="260" width="2" height="20" fill="#95a5a6"/>
+                            <circle cx="321" cy="258" r="3" fill="#f1c40f"/>
+                        </svg>`
+                    },
+                    {
+                        name: "Okyanus Manzarası",
+                        image: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="oceanSky" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#87CEEB"/>
+                                    <stop offset="70%" style="stop-color:#E0F6FF"/>
+                                    <stop offset="100%" style="stop-color:#B0E0E6"/>
+                                </linearGradient>
+                                <linearGradient id="oceanWater" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#4682B4"/>
+                                    <stop offset="50%" style="stop-color:#1E90FF"/>
+                                    <stop offset="100%" style="stop-color:#191970"/>
+                                </linearGradient>
+                                <linearGradient id="beachSand" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#F4A460"/>
+                                    <stop offset="100%" style="stop-color:#DEB887"/>
+                                </linearGradient>
+                                <radialGradient id="palmLeaf" cx="50%" cy="0%">
+                                    <stop offset="0%" style="stop-color:#228B22"/>
+                                    <stop offset="100%" style="stop-color:#006400"/>
+                                </radialGradient>
+                            </defs>
+                            
+                            <!-- Sky -->
+                            <rect width="400" height="200" fill="url(#oceanSky)"/>
+                            
+                            <!-- Sun -->
+                            <circle cx="320" cy="80" r="30" fill="#FFD700"/>
+                            <circle cx="320" cy="80" r="35" fill="#FFA500" opacity="0.5"/>
+                            
+                            <!-- Clouds -->
+                            <g opacity="0.8">
+                                <ellipse cx="80" cy="60" rx="25" ry="15" fill="white"/>
+                                <ellipse cx="100" cy="55" rx="30" ry="18" fill="white"/>
+                                <ellipse cx="120" cy="60" rx="20" ry="12" fill="white"/>
+                            </g>
+                            
+                            <!-- Ocean -->
+                            <rect x="0" y="150" width="400" height="100" fill="url(#oceanWater)"/>
+                            
+                            <!-- Waves -->
+                            <path d="M0,160 Q50,155 100,160 T200,160 T300,160 T400,160" stroke="#87CEEB" stroke-width="2" fill="none" opacity="0.7"/>
+                            <path d="M0,170 Q40,165 80,170 T160,170 T240,170 T320,170 T400,170" stroke="#B0E0E6" stroke-width="2" fill="none" opacity="0.6"/>
+                            <path d="M0,180 Q60,175 120,180 T240,180 T360,180 T400,180" stroke="#E0F6FF" stroke-width="2" fill="none" opacity="0.5"/>
+                            
+                            <!-- Beach -->
+                            <rect x="0" y="250" width="400" height="50" fill="url(#beachSand)"/>
+                            
+                            <!-- Palm tree -->
+                            <rect x="48" y="200" width="4" height="50" fill="#8B4513"/>
+                            
+                            <!-- Palm leaves -->
+                            <ellipse cx="30" cy="200" rx="25" ry="8" fill="url(#palmLeaf)" transform="rotate(-30 50 200)"/>
+                            <ellipse cx="70" cy="200" rx="25" ry="8" fill="url(#palmLeaf)" transform="rotate(30 50 200)"/>
+                            <ellipse cx="50" cy="180" rx="25" ry="8" fill="url(#palmLeaf)" transform="rotate(0 50 200)"/>
+                            <ellipse cx="35" cy="190" rx="20" ry="6" fill="url(#palmLeaf)" transform="rotate(-60 50 200)"/>
+                            <ellipse cx="65" cy="190" rx="20" ry="6" fill="url(#palmLeaf)" transform="rotate(60 50 200)"/>
+                            
+                            <!-- Coconuts -->
+                            <circle cx="48" cy="205" r="3" fill="#8B4513"/>
+                            <circle cx="52" cy="203" r="3" fill="#A0522D"/>
+                            
+                            <!-- Seagulls -->
+                            <path d="M150,100 Q155,95 160,100 M155,98 Q160,93 165,98" stroke="#696969" stroke-width="1.5" fill="none"/>
+                            <path d="M250,90 Q255,85 260,90 M255,88 Q260,83 265,88" stroke="#696969" stroke-width="1.5" fill="none"/>
+                            <path d="M200,110 Q205,105 210,110 M205,108 Q210,103 215,108" stroke="#696969" stroke-width="1.5" fill="none"/>
+                            
+                            <!-- Beach details -->
+                            <ellipse cx="100" cy="270" rx="8" ry="3" fill="#D2B48C"/>
+                            <ellipse cx="200" cy="275" rx="6" ry="2" fill="#DEB887"/>
+                            <ellipse cx="300" cy="265" rx="10" ry="4" fill="#D2B48C"/>
+                            
+                            <!-- Shells -->
+                            <ellipse cx="120" cy="280" rx="3" ry="2" fill="#FFB6C1"/>
+                            <ellipse cx="280" cy="285" rx="2" ry="1" fill="#FFC0CB"/>
+                            
+                            <!-- Footprints -->
+                            <ellipse cx="180" cy="270" rx="2" ry="4" fill="#CD853F" opacity="0.6"/>
+                            <ellipse cx="185" cy="275" rx="2" ry="4" fill="#CD853F" opacity="0.6"/>
+                            <ellipse cx="190" cy="280" rx="2" ry="4" fill="#CD853F" opacity="0.6"/>
+                        </svg>`
+                    },
+                    {
+                        name: "Orman Manzarası",
+                        image: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="forestSky" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#87CEEB"/>
+                                    <stop offset="100%" style="stop-color:#E0F6FF"/>
+                                </linearGradient>
+                                <radialGradient id="sunRays" cx="50%" cy="50%">
+                                    <stop offset="0%" style="stop-color:#FFD700"/>
+                                    <stop offset="70%" style="stop-color:#FFA500"/>
+                                    <stop offset="100%" style="stop-color:#FF8C00"/>
+                                </radialGradient>
+                                <linearGradient id="treeGreen1" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#228B22"/>
+                                    <stop offset="100%" style="stop-color:#006400"/>
+                                </linearGradient>
+                                <linearGradient id="treeGreen2" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#32CD32"/>
+                                    <stop offset="100%" style="stop-color:#228B22"/>
+                                </linearGradient>
+                                <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#8FBC8F"/>
+                                    <stop offset="50%" style="stop-color:#9ACD32"/>
+                                    <stop offset="100%" style="stop-color:#556B2F"/>
+                                </linearGradient>
+                            </defs>
+                            
+                            <!-- Sky -->
+                            <rect width="400" height="300" fill="url(#forestSky)"/>
+                            
+                            <!-- Sun with rays -->
+                            <circle cx="100" cy="70" r="25" fill="url(#sunRays)"/>
+                            <g stroke="#FFD700" stroke-width="2" opacity="0.6">
+                                <line x1="100" y1="30" x2="100" y2="40"/>
+                                <line x1="100" y1="100" x2="100" y2="110"/>
+                                <line x1="60" y1="70" x2="70" y2="70"/>
+                                <line x1="130" y1="70" x2="140" y2="70"/>
+                                <line x1="75" y1="45" x2="82" y2="52"/>
+                                <line x1="118" y1="88" x2="125" y2="95"/>
+                                <line x1="125" y1="45" x2="118" y2="52"/>
+                                <line x1="82" y1="88" x2="75" y2="95"/>
+                            </g>
+                            
+                            <!-- Background trees -->
+                            <polygon points="0,200 20,150 40,200" fill="#2F4F2F" opacity="0.7"/>
+                            <polygon points="30,200 50,140 70,200" fill="#228B22" opacity="0.7"/>
+                            <polygon points="60,200 80,160 100,200" fill="#2F4F2F" opacity="0.7"/>
+                            <polygon points="90,200 110,145 130,200" fill="#228B22" opacity="0.7"/>
+                            
+                            <!-- Main trees -->
+                            <!-- Tree 1 -->
+                            <rect x="48" y="180" width="4" height="40" fill="#8B4513"/>
+                            <polygon points="30,180 50,120 70,180" fill="url(#treeGreen1)"/>
+                            <polygon points="35,160 50,110 65,160" fill="url(#treeGreen2)"/>
+                            
+                            <!-- Tree 2 -->
+                            <rect x="148" y="170" width="4" height="50" fill="#A0522D"/>
+                            <polygon points="125,170 150,100 175,170" fill="url(#treeGreen1)"/>
+                            <polygon points="130,150 150,90 170,150" fill="url(#treeGreen2)"/>
+                            
+                            <!-- Tree 3 -->
+                            <rect x="248" y="185" width="4" height="35" fill="#8B4513"/>
+                            <polygon points="230,185 250,130 270,185" fill="url(#treeGreen1)"/>
+                            <polygon points="235,165 250,120 265,165" fill="url(#treeGreen2)"/>
+                            
+                            <!-- Tree 4 -->
+                            <rect x="318" y="175" width="4" height="45" fill="#A0522D"/>
+                            <polygon points="300,175 320,110 340,175" fill="url(#treeGreen1)"/>
+                            <polygon points="305,155 320,100 335,155" fill="url(#treeGreen2)"/>
+                            
+                            <!-- Tree 5 -->
+                            <rect x="368" y="190" width="4" height="30" fill="#8B4513"/>
+                            <polygon points="355,190 370,140 385,190" fill="url(#treeGreen1)"/>
+                            <polygon points="360,175 370,135 380,175" fill="url(#treeGreen2)"/>
+                            
+                            <!-- Ground -->
+                            <rect x="0" y="220" width="400" height="80" fill="url(#groundGrad)"/>
+                            
+                            <!-- Forest floor details -->
+                            <ellipse cx="80" cy="240" rx="15" ry="5" fill="#8B4513" opacity="0.6"/>
+                            <ellipse cx="200" cy="250" rx="20" ry="6" fill="#A0522D" opacity="0.6"/>
+                            <ellipse cx="320" cy="245" rx="12" ry="4" fill="#8B4513" opacity="0.6"/>
+                            
+                            <!-- Mushrooms -->
+                            <ellipse cx="60" cy="235" rx="4" ry="2" fill="#DC143C"/>
+                            <rect x="59" y="235" width="2" height="5" fill="#F5DEB3"/>
+                            
+                            <ellipse cx="180" cy="245" rx="3" ry="1.5" fill="#FF6347"/>
+                            <rect x="179" y="245" width="2" height="4" fill="#F5DEB3"/>
+                            
+                            <!-- Flowers -->
+                            <circle cx="120" cy="240" r="2" fill="#FF69B4"/>
+                            <circle cx="280" cy="250" r="2" fill="#9370DB"/>
+                            <circle cx="350" cy="245" r="2" fill="#FFD700"/>
+                            
+                            <!-- Grass details -->
+                            <g stroke="#9ACD32" stroke-width="1" fill="none">
+                                <path d="M40,250 Q42,245 44,250"/>
+                                <path d="M90,255 Q92,250 94,255"/>
+                                <path d="M140,245 Q142,240 144,245"/>
+                                <path d="M190,260 Q192,255 194,260"/>
+                                <path d="M240,250 Q242,245 244,250"/>
+                                <path d="M290,255 Q292,250 294,255"/>
+                                <path d="M340,245 Q342,240 344,245"/>
+                            </g>
+                            
+                            <!-- Butterflies -->
+                            <g fill="#FF1493">
+                                <ellipse cx="160" cy="130" rx="2" ry="1" transform="rotate(45 160 130)"/>
+                                <ellipse cx="164" cy="130" rx="2" ry="1" transform="rotate(-45 164 130)"/>
+                                <line x1="162" y1="128" x2="162" y2="132" stroke="#000" stroke-width="0.5"/>
+                            </g>
+                            
+                            <g fill="#00CED1">
+                                <ellipse cx="220" cy="110" rx="2" ry="1" transform="rotate(30 220 110)"/>
+                                <ellipse cx="224" cy="110" rx="2" ry="1" transform="rotate(-30 224 110)"/>
+                                <line x1="222" y1="108" x2="222" y2="112" stroke="#000" stroke-width="0.5"/>
+                            </g>
+                            
+                            <!-- Birds -->
+                            <path d="M300,80 Q305,75 310,80 M305,78 Q310,73 315,78" stroke="#2F4F2F" stroke-width="1" fill="none"/>
+                            <path d="M250,60 Q255,55 260,60 M255,58 Q260,53 265,58" stroke="#2F4F2F" stroke-width="1" fill="none"/>
+                        </svg>`
+                    }
+                ];
+                
+                // Select random image or cycle through them
+                if (!this.currentImageIndex) {
+                    this.currentImageIndex = 0;
+                }
+                
+                const selectedImage = this.imageOptions[this.currentImageIndex];
+                this.puzzleImage = selectedImage.image;
+                this.currentImageName = selectedImage.name;
+                
+                // Update image selection in UI
+                this.updateImageSelector();
+            }
+            
+            updateImageSelector() {
+                // Update active image button
+                document.querySelectorAll('[data-image]').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                const activeBtn = document.querySelector(`[data-image="${this.currentImageIndex}"]`);
+                if (activeBtn) {
+                    activeBtn.classList.add('active');
+                }
+            }
+            
+            createPuzzleBoard() {
+                const puzzleGrid = document.getElementById('puzzle-grid');
+                puzzleGrid.innerHTML = '';
+                puzzleGrid.style.gridTemplateColumns = `repeat(${this.gridSize}, 1fr)`;
+                puzzleGrid.style.gridTemplateRows = `repeat(${this.gridSize}, 1fr)`;
+                
+                const pieceSize = Math.min(300 / this.gridSize, 80);
+                puzzleGrid.style.width = `${pieceSize * this.gridSize + (this.gridSize - 1) * 2}px`;
+                puzzleGrid.style.height = `${pieceSize * this.gridSize + (this.gridSize - 1) * 2}px`;
+                
+                for (let i = 0; i < this.totalPieces; i++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'puzzle-piece';
+                    slot.style.width = `${pieceSize}px`;
+                    slot.style.height = `${pieceSize}px`;
+                    slot.dataset.correctIndex = i;
+                    
+                    // Add drop zone functionality
+                    this.setupDropZone(slot);
+                    
+                    puzzleGrid.appendChild(slot);
+                }
+            }
+            
+            createPuzzlePieces() {
+                const piecesGrid = document.getElementById('pieces-grid');
+                piecesGrid.innerHTML = '';
+                
+                this.pieces = [];
+                const pieceSize = Math.min(300 / this.gridSize, 80);
+                
+                for (let i = 0; i < this.totalPieces; i++) {
+                    const piece = document.createElement('div');
+                    piece.className = 'puzzle-piece';
+                    piece.style.width = `${pieceSize}px`;
+                    piece.style.height = `${pieceSize}px`;
+                    piece.dataset.originalIndex = i;
+                    piece.draggable = true;
+                    
+                    // Create piece image
+                    const row = Math.floor(i / this.gridSize);
+                    const col = i % this.gridSize;
+                    const clipPath = `inset(${row * (100/this.gridSize)}% ${(this.gridSize - col - 1) * (100/this.gridSize)}% ${(this.gridSize - row - 1) * (100/this.gridSize)}% ${col * (100/this.gridSize)}%)`;
+                    
+                    piece.innerHTML = `
+                        <div style="
+                            width: ${pieceSize * this.gridSize}px;
+                            height: ${pieceSize * this.gridSize}px;
+                            margin-left: -${col * pieceSize}px;
+                            margin-top: -${row * pieceSize}px;
+                            clip-path: ${clipPath};
+                        ">
+                            ${this.puzzleImage}
+                        </div>
+                    `;
+                    
+                    this.setupDragAndDrop(piece);
+                    this.pieces.push(piece);
+                    piecesGrid.appendChild(piece);
+                }
+            }
+            
+            setupDragAndDrop(piece) {
+                piece.addEventListener('dragstart', (e) => {
+                    piece.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', piece.dataset.originalIndex);
+                });
+                
+                piece.addEventListener('dragend', () => {
+                    piece.classList.remove('dragging');
+                });
+                
+                // Mouse events for better UX
+                piece.addEventListener('mousedown', () => {
+                    piece.style.cursor = 'grabbing';
+                });
+                
+                piece.addEventListener('mouseup', () => {
+                    piece.style.cursor = 'grab';
+                });
+            }
+            
+            setupDropZone(slot) {
+                slot.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    slot.classList.add('drop-zone');
+                });
+                
+                slot.addEventListener('dragleave', () => {
+                    slot.classList.remove('drop-zone');
+                });
+                
+                slot.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    slot.classList.remove('drop-zone');
+                    
+                    const pieceIndex = e.dataTransfer.getData('text/plain');
+                    const piece = this.pieces[pieceIndex];
+                    const correctIndex = parseInt(slot.dataset.correctIndex);
+                    
+                    this.placePiece(piece, slot, correctIndex);
+                });
+            }
+            
+            placePiece(piece, slot, correctIndex) {
+                const originalIndex = parseInt(piece.dataset.originalIndex);
+                
+                // Check if piece is already correctly placed
+                if (piece.parentElement.dataset.correctIndex === originalIndex.toString()) {
+                    return;
+                }
+                
+                // Move piece to slot
+                if (slot.children.length > 0) {
+                    // If slot has a piece, move it back to pieces area
+                    const existingPiece = slot.children[0];
+                    document.getElementById('pieces-grid').appendChild(existingPiece);
+                }
+                
+                slot.appendChild(piece);
+                this.moves++;
+                
+                // Check if correctly placed
+                if (originalIndex === correctIndex) {
+                    piece.classList.add('correct');
+                    this.correctPieces++;
+                    
+                    // Animate correct placement
+                    setTimeout(() => {
+                        piece.classList.remove('correct');
+                    }, 500);
+                } else {
+                    // Remove from correct count if it was previously correct
+                    if (piece.classList.contains('correct')) {
+                        this.correctPieces--;
+                    }
+                }
+                
+                this.updateStats();
+                this.checkCompletion();
+            }
+            
+            shufflePieces() {
+                const piecesGrid = document.getElementById('pieces-grid');
+                const pieces = [...this.pieces];
+                
+                // Fisher-Yates shuffle
+                for (let i = pieces.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+                }
+                
+                // Clear and re-add shuffled pieces
+                piecesGrid.innerHTML = '';
+                pieces.forEach(piece => {
+                    piecesGrid.appendChild(piece);
+                });
+            }
+            
+            updateStats() {
+                const progress = Math.round((this.correctPieces / this.totalPieces) * 100);
+                document.getElementById('progress').textContent = `${progress}%`;
+                document.getElementById('moves').textContent = this.moves;
+                
+                // Calculate score based on time and moves
+                const timeElapsed = Math.floor((Date.now() - this.startTime) / 1000);
+                const baseScore = this.totalPieces * 100;
+                const timeBonus = Math.max(0, 300 - timeElapsed);
+                const movesPenalty = this.moves * 2;
+                const score = Math.max(0, baseScore + timeBonus - movesPenalty);
+                
+                document.getElementById('score').textContent = score;
+            }
+            
+            startTimer() {
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                }
+                
+                this.timerInterval = setInterval(() => {
+                    if (!this.gameCompleted) {
+                        const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
+                        const minutes = Math.floor(elapsed / 60);
+                        const seconds = elapsed % 60;
+                        document.getElementById('timer').textContent = 
+                            `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                    }
+                }, 1000);
+            }
+            
+            checkCompletion() {
+                if (this.correctPieces === this.totalPieces) {
+                    this.gameCompleted = true;
+                    clearInterval(this.timerInterval);
+                    
+                    setTimeout(() => {
+                        this.showCompletionScreen();
+                        this.createConfetti();
+                    }, 500);
+                }
+            }
+            
+            showCompletionScreen() {
+                const overlay = document.getElementById('completion-overlay');
+                const finalStats = document.getElementById('final-stats');
+                
+                const timeElapsed = Math.floor((Date.now() - this.startTime) / 1000);
+                const minutes = Math.floor(timeElapsed / 60);
+                const seconds = timeElapsed % 60;
+                const score = document.getElementById('score').textContent;
+                
+                finalStats.innerHTML = `
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div>
+                            <div class="text-2xl font-bold text-blue-600">${minutes}:${seconds.toString().padStart(2, '0')}</div>
+                            <div class="text-sm text-gray-600">Süre</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl font-bold text-green-600">${score}</div>
+                            <div class="text-sm text-gray-600">Puan</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl font-bold text-purple-600">${this.moves}</div>
+                            <div class="text-sm text-gray-600">Hamle</div>
+                        </div>
+                        <div>
+                            <div class="text-2xl font-bold text-orange-600">${this.gridSize}x${this.gridSize}</div>
+                            <div class="text-sm text-gray-600">Seviye</div>
+                        </div>
+                    </div>
+                `;
+                
+                overlay.classList.add('show');
+            }
+            
+            createConfetti() {
+                for (let i = 0; i < 50; i++) {
+                    setTimeout(() => {
+                        const confetti = document.createElement('div');
+                        confetti.className = 'confetti';
+                        confetti.style.left = Math.random() * 100 + '%';
+                        confetti.style.background = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57'][Math.floor(Math.random() * 5)];
+                        confetti.style.animationDelay = Math.random() * 2 + 's';
+                        document.body.appendChild(confetti);
+                        
+                        setTimeout(() => {
+                            confetti.remove();
+                        }, 3000);
+                    }, i * 100);
+                }
+            }
+            
+            setupEventListeners() {
+                // Image selection buttons
+                document.querySelectorAll('[data-image]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('[data-image]').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.currentImageIndex = parseInt(btn.dataset.image);
+                        this.initializeGame();
+                    });
+                });
+                
+                // Level buttons
+                document.querySelectorAll('.level-btn[data-level]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.level-btn[data-level]').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        this.currentLevel = parseInt(btn.dataset.level);
+                        this.initializeGame();
+                    });
+                });
+                
+                // Shuffle button
+                document.getElementById('shuffle-btn').addEventListener('click', () => {
+                    this.shufflePieces();
+                });
+                
+                // Completion screen buttons
+                document.getElementById('next-level').addEventListener('click', () => {
+                    if (this.currentLevel < 6) {
+                        this.currentLevel++;
+                        document.querySelector(`.level-btn[data-level="${this.currentLevel}"]`).click();
+                    }
+                    document.getElementById('completion-overlay').classList.remove('show');
+                });
+                
+                document.getElementById('play-again').addEventListener('click', () => {
+                    this.initializeGame();
+                    document.getElementById('completion-overlay').classList.remove('show');
+                });
+            }
+        }
+        
+        // Initialize game when page loads
+        window.addEventListener('load', () => {
+            new PuzzleGame();
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97971514616c28da',t:'MTc1NjkyMTc1MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
